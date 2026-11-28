@@ -5,7 +5,6 @@ import { useApi } from '@/hooks/useApi';
 import { Shipment, Treatment, ProductInventory, Vehicle, Equipment, MaintenanceRecord } from '@/types';
 
 interface AppDataContextType {
-  // Данные
   shipments: Shipment[];
   treatments: Treatment[];
   inventory: ProductInventory[];
@@ -13,7 +12,6 @@ interface AppDataContextType {
   equipment: Equipment[];
   maintenance: MaintenanceRecord[];
 
-  // Состояния загрузки
   shipmentsLoading: boolean;
   treatmentsLoading: boolean;
   inventoryLoading: boolean;
@@ -21,7 +19,6 @@ interface AppDataContextType {
   equipmentLoading: boolean;
   maintenanceLoading: boolean;
 
-  // Состояния ошибок
   shipmentsError: string | null;
   treatmentsError: string | null;
   inventoryError: string | null;
@@ -29,7 +26,6 @@ interface AppDataContextType {
   equipmentError: string | null;
   maintenanceError: string | null;
 
-  // CRUD операции
   refetchShipments: () => Promise<void>;
   refetchTreatments: () => Promise<void>;
   refetchInventory: () => Promise<void>;
@@ -229,18 +225,17 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, [getBaseUrl]);
 
   // ============ ИНИЦИАЛИЗАЦИЯ ДАННЫХ ============
+  // Shipments грузятся лениво при открытии вкладки "Отгрузки" (см. page.tsx)
   useEffect(() => {
-    fetchShipments();
     fetchTreatments();
     fetchInventory();
     fetchVehicles();
     fetchEquipment();
     fetchMaintenance();
-  }, [fetchShipments, fetchTreatments, fetchInventory, fetchVehicles, fetchEquipment, fetchMaintenance]);
+  }, [fetchTreatments, fetchInventory, fetchVehicles, fetchEquipment, fetchMaintenance]);
 
   // ============ CRUD OPERATIONS ============
 
-  // Shipments
   const addShipment = useCallback(
     async (data: any) => {
       const res = await fetch(`${getBaseUrl()}/shipments`, {
@@ -276,7 +271,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [getBaseUrl, fetchShipments],
   );
 
-  // Treatments
   const addTreatment = useCallback(
     async (data: any) => {
       const res = await fetch(`${getBaseUrl()}/treatments`, {
@@ -330,7 +324,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [getBaseUrl, fetchTreatments],
   );
 
-  // Inventory
   const addInventory = useCallback(
     async (data: any) => {
       const res = await fetch(`${getBaseUrl()}/inventory`, {
@@ -366,7 +359,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [getBaseUrl, fetchInventory],
   );
 
-  // Vehicles
   const addVehicle = useCallback(
     async (data: any) => {
       const res = await fetch(`${getBaseUrl()}/vehicles`, {
@@ -402,7 +394,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [getBaseUrl, fetchVehicles],
   );
 
-  // Equipment
   const addEquipment = useCallback(
     async (data: any) => {
       const res = await fetch(`${getBaseUrl()}/equipment`, {
@@ -438,7 +429,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [getBaseUrl, fetchEquipment],
   );
 
-  // Maintenance
   const addMaintenance = useCallback(
     async (data: any) => {
       const res = await fetch(`${getBaseUrl()}/maintenance`, {

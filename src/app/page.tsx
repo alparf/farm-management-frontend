@@ -3,18 +3,17 @@
 import { useState, Suspense, lazy } from 'react';
 import { useAppData } from '@/context/AppDataContext';
 import { TabButton } from '@/components/common';
-import { RefreshCw, Package, Sprout, BarChart3, Car, Gauge, Truck } from 'lucide-react';
+import { RefreshCw, Package, Sprout, Car, Gauge, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LazyTabContent } from '@/components/LazyTabContent';
 
 const TreatmentsTab = lazy(() => import('@/components/treatments/treatments-tab'));
 const InventoryTab = lazy(() => import('@/components/inventory/inventory-tab'));
-const AnalyticsTab = lazy(() => import('@/components/analytics/analytics-content'));
 const VehiclesTab = lazy(() => import('@/components/vehicles/vehicles-tab'));
 const EquipmentTab = lazy(() => import('@/components/equipment/equipment-tab'));
 const ShipmentsTab = lazy(() => import('@/components/shipments/shipments-tab'));
 
-type TabType = 'analytics' | 'treatments' | 'inventory' | 'vehicles' | 'equipment' | 'shipments';
+type TabType = 'treatments' | 'inventory' | 'vehicles' | 'equipment' | 'shipments';
 
 const TabLoader = () => (
   <div className="text-center py-12">
@@ -24,9 +23,9 @@ const TabLoader = () => (
 );
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<TabType>('analytics');
-  const [loadedTabs, setLoadedTabs] = useState<Set<TabType>>(new Set(['analytics']));
-  
+  const [activeTab, setActiveTab] = useState<TabType>('treatments');
+  const [loadedTabs, setLoadedTabs] = useState<Set<TabType>>(new Set(['treatments']));
+
   const {
     shipments,
     treatments,
@@ -44,13 +43,17 @@ export default function Home() {
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
     setLoadedTabs(prev => new Set(prev).add(tab));
+
+    // Ленивая загрузка отгрузок: грузим только при первом открытии вкладки
+    if (tab === 'shipments' && shipments.length === 0) {
+      refetchShipments();
+    }
   };
 
   const handleRefresh = () => {
     switch (activeTab) {
       case 'treatments': refetchTreatments(); break;
       case 'inventory': refetchInventory(); break;
-      case 'analytics': refetchShipments(); break;
       case 'vehicles': refetchVehicles(); refetchMaintenance(); break;
       case 'equipment': refetchEquipment(); break;
       case 'shipments': refetchShipments(); break;
@@ -70,11 +73,6 @@ export default function Home() {
   };
 
   const tabComponents: Record<TabType, { component: React.ReactNode; label: string; icon: React.ReactNode }> = {
-    analytics: {
-      component: <AnalyticsTab />,
-      label: 'Аналитика',
-      icon: <BarChart3 className="h-4 w-4" />,
-    },
     treatments: {
       component: <TreatmentsTab />,
       label: 'Обработки',
@@ -114,7 +112,6 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Кнопки вкладок */}
       <div className="flex flex-wrap border-b border-gray-200 mb-6 overflow-x-auto">
         {Object.entries(tabComponents).map(([key, tab]) => (
           <TabButton
@@ -128,11 +125,7 @@ export default function Home() {
         ))}
       </div>
 
-      {/* Исправленный блок ленивой загрузки */}
-      <LazyTabContent
-        isActive={true} // Мы передаем true, так как рендерим только активный компонент
-        fallback={<TabLoader />}
-      >
+      <LazyTabContent isActive={true} fallback={<TabLoader />}>
         <Suspense fallback={<TabLoader />}>
           {tabComponents[activeTab].component}
         </Suspense>
