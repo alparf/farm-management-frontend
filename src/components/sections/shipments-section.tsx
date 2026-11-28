@@ -1,83 +1,70 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Shipment, Client, Product } from '@/types';
 import { useApi } from '@/hooks/useApi';
+import { useAppData } from '@/context/AppDataContext';
 import { Button } from '@/components/ui/button';
-import { Plus } from 'lucide-react';
 import { ShipmentList } from '@/components/shipments/shipment-list';
 import { ShipmentForm } from '@/components/shipments/shipment-form';
 import { ShipmentFilters } from '@/components/shipments/shipment-filters';
 import { generateShipmentsReport } from '@/utils/reportShipments';
 
 interface ShipmentsSectionProps {
-  clientFilter?: string;
-  productFilter?: string;
-  onClearClientFilter?: () => void;
-  onClientFilterChange?: (clientId: string) => void;
+  clientFilter: string;
+  productFilter: string;
+  onClearClientFilter: () => void;
+
+  year: number;
+  onYearChange: (year: number) => void;
+  month: number | null;
+  onMonthChange: (month: number | null) => void;
+  periodLoading?: boolean;
 }
 
-export function ShipmentsSection({ 
-  clientFilter = '', 
-  productFilter = '',
+export function ShipmentsSection({
+  clientFilter,
+  productFilter,
   onClearClientFilter,
-  onClientFilterChange 
+  year,
+  onYearChange,
+  month,
+  onMonthChange,
+  periodLoading,
 }: ShipmentsSectionProps) {
-  const [shipments, setShipments] = useState<Shipment[]>([]);
+  const { shipments, refetchShipments } = useAppData();
+  const { getBaseUrl } = useApi();
+
   const [clients, setClients] = useState<Client[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+
   const [showForm, setShowForm] = useState(false);
   const [editingShipment, setEditingShipment] = useState<Shipment | undefined>(undefined);
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [clientFilterLocal, setClientFilterLocal] = useState('');
+  const [clientFilterLocal, setClientFilterLocal] = useState(clientFilter);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
-  const { getBaseUrl } = useApi();
 
-  // Реф для прокрутки к форме
   const formRef = useRef<HTMLDivElement>(null);
 
-  // Эффект для синхронизации фильтра из родителя
+  // Синхронизация внешнего clientFilter (с карточек)
   useEffect(() => {
-    if (clientFilter) {
-      setClientFilterLocal(clientFilter);
-    }
+    setClientFilterLocal(clientFilter);
   }, [clientFilter]);
 
-  // Эффект для сброса фильтра при клике на "Все клиенты"
-  useEffect(() => {
-    if (clientFilter === '' && clientFilterLocal !== '') {
-      // Если фильтр сброшен в родителе, сбрасываем локальный
-      setClientFilterLocal('');
-    }
-  }, [clientFilter]);
-
-  const fetchData = async () => {
+  // Загрузка клиентов и продуктов (shipments уже в контексте)
+  const fetchLookups = async () => {
     try {
       setLoading(true);
-      const [shipmentsRes, clientsRes, productsRes] = await Promise.all([
-        fetch(`${getBaseUrl()}/shipments`),
+      const [clientsRes, productsRes] = await Promise.all([
         fetch(`${getBaseUrl()}/clients`),
         fetch(`${getBaseUrl()}/products`),
       ]);
-      const shipmentsData = await shipmentsRes.json();
       const clientsData = await clientsRes.json();
       const productsData = await productsRes.json();
 
-      setShipments(
-        shipmentsData.map((s: any) => ({
-          ...s,
-          date: new Date(s.date),
-          createdAt: new Date(s.createdAt),
-          updatedAt: new Date(s.updatedAt),
-          items: s.items.map((item: any) => ({
-            ...item,
-            pricePerUnit: Number(item.pricePerUnit) || 0,
-            returnQuantity: item.returnQuantity !== undefined && item.returnQuantity !== null ? Number(item.returnQuantity) : null,
-          })),
-        }))
-      );
       setClients(
         clientsData.map((c: any) => ({ ...c, createdAt: new Date(c.createdAt), updatedAt: new Date(c.updatedAt) }))
       );
@@ -92,17 +79,13 @@ export function ShipmentsSection({
   };
 
   useEffect(() => {
-    fetchData();
+    fetchLookups();
   }, []);
 
-  // Эффект для прокрутки к форме, когда она появляется
   useEffect(() => {
     if (showForm && formRef.current) {
       setTimeout(() => {
-        formRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'start',
-        });
+        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 100);
     }
   }, [showForm]);
@@ -126,7 +109,7 @@ export function ShipmentsSection({
         body: JSON.stringify(payload),
       });
       setShowForm(false);
-      fetchData();
+      await refetchShipments(year, month ?? undefined);
     } catch (error) {
       console.error('Ошибка создания отгрузки:', error);
     }
@@ -157,7 +140,7 @@ export function ShipmentsSection({
       }
       setEditingShipment(undefined);
       setShowForm(false);
-      fetchData();
+      await refetchShipments(year, month ?? undefined);
     } catch (error) {
       console.error('Ошибка обновления отгрузки:', error);
       alert('Не удалось сохранить изменения. Проверьте консоль.');
@@ -166,7 +149,7 @@ export function ShipmentsSection({
 
   const handleDelete = async (id: number) => {
     await fetch(`${getBaseUrl()}/shipments/${id}`, { method: 'DELETE' });
-    fetchData();
+    await refetchShipments(year, month ?? undefined);
   };
 
   const handleEdit = (shipment: Shipment) => {
@@ -181,42 +164,34 @@ export function ShipmentsSection({
 
   const handleClientFilterChange = (value: string) => {
     setClientFilterLocal(value);
-    // Сообщаем родителю об изменении фильтра
-    if (onClientFilterChange) {
-      onClientFilterChange(value);
-    }
-    // Если выбрали "Все клиенты" в выпадающем списке, сбрасываем фильтр в родителе
     if (value === '' && onClearClientFilter) {
       onClearClientFilter();
     }
   };
 
-  // Определяем активный фильтр (из родителя или локальный)
   const activeClientFilter = clientFilter || clientFilterLocal;
 
-  const filtered = shipments.filter(shipment => {
-    const client = clients.find(c => c.id === shipment.clientId);
-    
-    // Поиск
-    const matchSearch =
-      (client?.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (shipment.notes || '').toLowerCase().includes(searchQuery.toLowerCase());
-    
-    // Фильтр по клиенту
-    const matchClient = activeClientFilter ? shipment.clientId === parseInt(activeClientFilter) : true;
-    
-    // Фильтр по продукту (из пропса)
-    let matchProduct = true;
-    if (productFilter) {
-      matchProduct = shipment.items.some(item => String(item.productId) === productFilter);
-    }
-    
-    // Фильтр по дате
-    const matchDateFrom = dateFrom ? new Date(shipment.date) >= new Date(dateFrom) : true;
-    const matchDateTo = dateTo ? new Date(shipment.date) <= new Date(dateTo) : true;
-    
-    return matchSearch && matchClient && matchProduct && matchDateFrom && matchDateTo;
-  });
+  const filtered = useMemo(() => {
+    return shipments.filter(shipment => {
+      const client = clients.find(c => c.id === shipment.clientId);
+
+      const matchSearch =
+        (client?.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (shipment.notes || '').toLowerCase().includes(searchQuery.toLowerCase());
+
+      const matchClient = activeClientFilter ? shipment.clientId === parseInt(activeClientFilter) : true;
+
+      let matchProduct = true;
+      if (productFilter) {
+        matchProduct = shipment.items.some(item => String(item.productId) === productFilter);
+      }
+
+      const matchDateFrom = dateFrom ? new Date(shipment.date) >= new Date(dateFrom) : true;
+      const matchDateTo = dateTo ? new Date(shipment.date) <= new Date(dateTo) : true;
+
+      return matchSearch && matchClient && matchProduct && matchDateFrom && matchDateTo;
+    });
+  }, [shipments, clients, searchQuery, activeClientFilter, productFilter, dateFrom, dateTo]);
 
   const handleGenerateReport = () => {
     generateShipmentsReport({
@@ -237,7 +212,6 @@ export function ShipmentsSection({
 
   return (
     <div className="space-y-6">
-      {/* Контейнер для формы с рефом */}
       <div ref={formRef}>
         {showForm && (
           <ShipmentForm
@@ -261,6 +235,11 @@ export function ShipmentsSection({
         dateTo={dateTo}
         onDateToChange={setDateTo}
         onGenerateReport={handleGenerateReport}
+        year={year}
+        onYearChange={onYearChange}
+        month={month}
+        onMonthChange={onMonthChange}
+        periodLoading={periodLoading}
       />
 
       <div className="flex justify-between items-center">

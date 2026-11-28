@@ -5,8 +5,15 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { FileText } from 'lucide-react';
+import { SeasonSelector } from './season-selector';
 
 interface FilterSortProps {
+  // Сезон
+  season: number;
+  onSeasonChange: (year: number) => void;
+  seasonLoading?: boolean;
+
+  // Фильтры
   cultureFilter: string;
   onCultureFilterChange: (culture: string) => void;
   productTypeFilter: string;
@@ -19,6 +26,9 @@ interface FilterSortProps {
 }
 
 export function FilterSort({
+  season,
+  onSeasonChange,
+  seasonLoading,
   cultureFilter,
   onCultureFilterChange,
   productTypeFilter,
@@ -44,7 +54,14 @@ export function FilterSort({
         )}
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          {/* Сезон */}
+          <SeasonSelector
+            season={season}
+            onSeasonChange={onSeasonChange}
+            disabled={seasonLoading}
+          />
+
           {/* Поиск по препаратам */}
           <div>
             <Label htmlFor="search">Поиск по препаратам</Label>

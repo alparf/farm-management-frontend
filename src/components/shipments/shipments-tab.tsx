@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppData } from '@/context/AppDataContext';
+import { useShipmentPeriod } from '@/hooks/useShipmentPeriod';
 import { Truck, Users, Box } from 'lucide-react';
 import { ClientStats } from './client-stats';
 import { ShipmentsSection } from '@/components/sections/shipments-section';
@@ -9,28 +10,37 @@ import { ClientsSection } from '@/components/sections/clients-section';
 import { ProductsSection } from '@/components/sections/products-section';
 
 export function ShipmentsTab() {
-  const { shipments, shipmentsLoading } = useAppData();
+  const { shipments, shipmentsLoading, refetchShipments } = useAppData();
   const [subTab, setSubTab] = useState<'shipments' | 'clients' | 'products'>('shipments');
-  
-  // Состояния для фильтров
+
   const [clientFilter, setClientFilter] = useState<string>('');
   const [productFilter, setProductFilter] = useState<string>('');
 
-  // Функции для применения фильтров при клике на карточку
+  const { year, month, setYear, setMonth } = useShipmentPeriod();
+  const lastLoadedKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    const key = `${year}-${month ?? 'all'}`;
+    if (lastLoadedKey.current === key) return;
+    lastLoadedKey.current = key;
+    refetchShipments(year, month ?? undefined);
+  }, [year, month, refetchShipments]);
+
   const applyClientFilter = (clientId: number | 'all') => {
     if (clientId === 'all') {
-      setClientFilter(''); // Сбрасываем фильтр
+      setClientFilter('');
     } else {
       setClientFilter(String(clientId));
     }
-    setSubTab('shipments'); // переключаемся на вкладку отгрузок
+    setSubTab('shipments');
   };
 
-  if (shipmentsLoading) return <div className="text-center py-8">Загрузка отгрузок...</div>;
+  if (shipmentsLoading && shipments.length === 0) {
+    return <div className="text-center py-8">Загрузка отгрузок за период...</div>;
+  }
 
   return (
     <div>
-      {/* Статистика по клиентам - кликабельная */}
       <ClientStats shipments={shipments} onClientClick={applyClientFilter} />
 
       <div className="flex gap-4 border-b border-gray-200 mt-6 mb-4">
@@ -70,10 +80,15 @@ export function ShipmentsTab() {
       </div>
 
       {subTab === 'shipments' && (
-        <ShipmentsSection 
-          clientFilter={clientFilter} 
+        <ShipmentsSection
+          clientFilter={clientFilter}
           productFilter={productFilter}
           onClearClientFilter={() => setClientFilter('')}
+          year={year}
+          onYearChange={setYear}
+          month={month}
+          onMonthChange={setMonth}
+          periodLoading={shipmentsLoading}
         />
       )}
       {subTab === 'clients' && <ClientsSection />}

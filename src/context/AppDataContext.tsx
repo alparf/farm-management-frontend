@@ -26,8 +26,8 @@ interface AppDataContextType {
   equipmentError: string | null;
   maintenanceError: string | null;
 
-  refetchShipments: () => Promise<void>;
-  refetchTreatments: () => Promise<void>;
+  refetchShipments: (year?: number, month?: number) => Promise<void>;
+  refetchTreatments: (year?: number) => Promise<void>;
   refetchInventory: () => Promise<void>;
   refetchVehicles: () => Promise<void>;
   refetchEquipment: () => Promise<void>;
@@ -88,12 +88,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [equipmentError, setEquipmentError] = useState<string | null>(null);
   const [maintenanceError, setMaintenanceError] = useState<string | null>(null);
 
-  // ============ FETCH FUNCTIONS ============
-  const fetchShipments = useCallback(async () => {
+  const fetchShipments = useCallback(async (year?: number, month?: number) => {
     setShipmentsLoading(true);
     setShipmentsError(null);
     try {
-      const res = await fetch(`${getBaseUrl()}/shipments`);
+      const params = new URLSearchParams();
+      if (year !== undefined) params.set('year', String(year));
+      if (month !== undefined) params.set('month', String(month));
+      const qs = params.toString();
+      const url = `${getBaseUrl()}/shipments${qs ? `?${qs}` : ''}`;
+      const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
       const data = await res.json();
       setShipments(
@@ -111,11 +115,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }
   }, [getBaseUrl]);
 
-  const fetchTreatments = useCallback(async () => {
+  const fetchTreatments = useCallback(async (year?: number) => {
     setTreatmentsLoading(true);
     setTreatmentsError(null);
     try {
-      const res = await fetch(`${getBaseUrl()}/treatments`);
+      const url = year
+        ? `${getBaseUrl()}/treatments?year=${year}`
+        : `${getBaseUrl()}/treatments`;
+      const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
       const data = await res.json();
       setTreatments(
@@ -224,265 +231,190 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }
   }, [getBaseUrl]);
 
-  // ============ ИНИЦИАЛИЗАЦИЯ ДАННЫХ ============
-  // Shipments грузятся лениво при открытии вкладки "Отгрузки" (см. page.tsx)
+  // Shipments и Treatments грузятся лениво при открытии вкладок
   useEffect(() => {
-    fetchTreatments();
     fetchInventory();
     fetchVehicles();
     fetchEquipment();
     fetchMaintenance();
-  }, [fetchTreatments, fetchInventory, fetchVehicles, fetchEquipment, fetchMaintenance]);
+  }, [fetchInventory, fetchVehicles, fetchEquipment, fetchMaintenance]);
 
-  // ============ CRUD OPERATIONS ============
+  // Shipment CRUD — перезапрашивает без фильтра; вкладка отгрузок сама перезапросит за период
+  const addShipment = useCallback(async (data: any) => {
+    const res = await fetch(`${getBaseUrl()}/shipments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to add shipment');
+    await fetchShipments();
+  }, [getBaseUrl, fetchShipments]);
 
-  const addShipment = useCallback(
-    async (data: any) => {
-      const res = await fetch(`${getBaseUrl()}/shipments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to add shipment');
-      await fetchShipments();
-    },
-    [getBaseUrl, fetchShipments],
-  );
+  const updateShipment = useCallback(async (id: number, data: any) => {
+    const res = await fetch(`${getBaseUrl()}/shipments/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to update shipment');
+    await fetchShipments();
+  }, [getBaseUrl, fetchShipments]);
 
-  const updateShipment = useCallback(
-    async (id: number, data: any) => {
-      const res = await fetch(`${getBaseUrl()}/shipments/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to update shipment');
-      await fetchShipments();
-    },
-    [getBaseUrl, fetchShipments],
-  );
+  const deleteShipment = useCallback(async (id: number) => {
+    const res = await fetch(`${getBaseUrl()}/shipments/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete shipment');
+    await fetchShipments();
+  }, [getBaseUrl, fetchShipments]);
 
-  const deleteShipment = useCallback(
-    async (id: number) => {
-      const res = await fetch(`${getBaseUrl()}/shipments/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete shipment');
-      await fetchShipments();
-    },
-    [getBaseUrl, fetchShipments],
-  );
+  const addTreatment = useCallback(async (data: any) => {
+    const res = await fetch(`${getBaseUrl()}/treatments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to add treatment');
+    await fetchTreatments();
+  }, [getBaseUrl, fetchTreatments]);
 
-  const addTreatment = useCallback(
-    async (data: any) => {
-      const res = await fetch(`${getBaseUrl()}/treatments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to add treatment');
-      await fetchTreatments();
-    },
-    [getBaseUrl, fetchTreatments],
-  );
+  const updateTreatment = useCallback(async (id: number, data: any) => {
+    const res = await fetch(`${getBaseUrl()}/treatments/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to update treatment');
+    await fetchTreatments();
+  }, [getBaseUrl, fetchTreatments]);
 
-  const updateTreatment = useCallback(
-    async (id: number, data: any) => {
-      const res = await fetch(`${getBaseUrl()}/treatments/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to update treatment');
-      await fetchTreatments();
-    },
-    [getBaseUrl, fetchTreatments],
-  );
+  const deleteTreatment = useCallback(async (id: number) => {
+    const res = await fetch(`${getBaseUrl()}/treatments/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete treatment');
+    await fetchTreatments();
+  }, [getBaseUrl, fetchTreatments]);
 
-  const deleteTreatment = useCallback(
-    async (id: number) => {
-      const res = await fetch(`${getBaseUrl()}/treatments/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete treatment');
-      await fetchTreatments();
-    },
-    [getBaseUrl, fetchTreatments],
-  );
+  const completeTreatment = useCallback(async (id: number) => {
+    const res = await fetch(`${getBaseUrl()}/treatments/${id}/complete`, { method: 'PATCH' });
+    if (!res.ok) throw new Error('Failed to complete treatment');
+    await fetchTreatments();
+  }, [getBaseUrl, fetchTreatments]);
 
-  const completeTreatment = useCallback(
-    async (id: number) => {
-      const res = await fetch(`${getBaseUrl()}/treatments/${id}/complete`, { method: 'PATCH' });
-      if (!res.ok) throw new Error('Failed to complete treatment');
-      await fetchTreatments();
-    },
-    [getBaseUrl, fetchTreatments],
-  );
+  const uncompleteTreatment = useCallback(async (id: number) => {
+    const res = await fetch(`${getBaseUrl()}/treatments/${id}/uncomplete`, { method: 'PATCH' });
+    if (!res.ok) throw new Error('Failed to uncomplete treatment');
+    await fetchTreatments();
+  }, [getBaseUrl, fetchTreatments]);
 
-  const uncompleteTreatment = useCallback(
-    async (id: number) => {
-      const res = await fetch(`${getBaseUrl()}/treatments/${id}/uncomplete`, { method: 'PATCH' });
-      if (!res.ok) throw new Error('Failed to uncomplete treatment');
-      await fetchTreatments();
-    },
-    [getBaseUrl, fetchTreatments],
-  );
+  const addInventory = useCallback(async (data: any) => {
+    const res = await fetch(`${getBaseUrl()}/inventory`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to add inventory item');
+    await fetchInventory();
+  }, [getBaseUrl, fetchInventory]);
 
-  const addInventory = useCallback(
-    async (data: any) => {
-      const res = await fetch(`${getBaseUrl()}/inventory`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to add inventory item');
-      await fetchInventory();
-    },
-    [getBaseUrl, fetchInventory],
-  );
+  const updateInventory = useCallback(async (id: number, data: any) => {
+    const res = await fetch(`${getBaseUrl()}/inventory/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to update inventory item');
+    await fetchInventory();
+  }, [getBaseUrl, fetchInventory]);
 
-  const updateInventory = useCallback(
-    async (id: number, data: any) => {
-      const res = await fetch(`${getBaseUrl()}/inventory/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to update inventory item');
-      await fetchInventory();
-    },
-    [getBaseUrl, fetchInventory],
-  );
+  const deleteInventory = useCallback(async (id: number) => {
+    const res = await fetch(`${getBaseUrl()}/inventory/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete inventory item');
+    await fetchInventory();
+  }, [getBaseUrl, fetchInventory]);
 
-  const deleteInventory = useCallback(
-    async (id: number) => {
-      const res = await fetch(`${getBaseUrl()}/inventory/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete inventory item');
-      await fetchInventory();
-    },
-    [getBaseUrl, fetchInventory],
-  );
+  const addVehicle = useCallback(async (data: any) => {
+    const res = await fetch(`${getBaseUrl()}/vehicles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to add vehicle');
+    await fetchVehicles();
+  }, [getBaseUrl, fetchVehicles]);
 
-  const addVehicle = useCallback(
-    async (data: any) => {
-      const res = await fetch(`${getBaseUrl()}/vehicles`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to add vehicle');
-      await fetchVehicles();
-    },
-    [getBaseUrl, fetchVehicles],
-  );
+  const updateVehicle = useCallback(async (id: number, data: any) => {
+    const res = await fetch(`${getBaseUrl()}/vehicles/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to update vehicle');
+    await fetchVehicles();
+  }, [getBaseUrl, fetchVehicles]);
 
-  const updateVehicle = useCallback(
-    async (id: number, data: any) => {
-      const res = await fetch(`${getBaseUrl()}/vehicles/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to update vehicle');
-      await fetchVehicles();
-    },
-    [getBaseUrl, fetchVehicles],
-  );
+  const deleteVehicle = useCallback(async (id: number) => {
+    const res = await fetch(`${getBaseUrl()}/vehicles/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete vehicle');
+    await fetchVehicles();
+  }, [getBaseUrl, fetchVehicles]);
 
-  const deleteVehicle = useCallback(
-    async (id: number) => {
-      const res = await fetch(`${getBaseUrl()}/vehicles/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete vehicle');
-      await fetchVehicles();
-    },
-    [getBaseUrl, fetchVehicles],
-  );
+  const addEquipment = useCallback(async (data: any) => {
+    const res = await fetch(`${getBaseUrl()}/equipment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to add equipment');
+    await fetchEquipment();
+  }, [getBaseUrl, fetchEquipment]);
 
-  const addEquipment = useCallback(
-    async (data: any) => {
-      const res = await fetch(`${getBaseUrl()}/equipment`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to add equipment');
-      await fetchEquipment();
-    },
-    [getBaseUrl, fetchEquipment],
-  );
+  const updateEquipment = useCallback(async (id: number, data: any) => {
+    const res = await fetch(`${getBaseUrl()}/equipment/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to update equipment');
+    await fetchEquipment();
+  }, [getBaseUrl, fetchEquipment]);
 
-  const updateEquipment = useCallback(
-    async (id: number, data: any) => {
-      const res = await fetch(`${getBaseUrl()}/equipment/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to update equipment');
-      await fetchEquipment();
-    },
-    [getBaseUrl, fetchEquipment],
-  );
+  const deleteEquipment = useCallback(async (id: number) => {
+    const res = await fetch(`${getBaseUrl()}/equipment/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete equipment');
+    await fetchEquipment();
+  }, [getBaseUrl, fetchEquipment]);
 
-  const deleteEquipment = useCallback(
-    async (id: number) => {
-      const res = await fetch(`${getBaseUrl()}/equipment/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete equipment');
-      await fetchEquipment();
-    },
-    [getBaseUrl, fetchEquipment],
-  );
+  const addMaintenance = useCallback(async (data: any) => {
+    const res = await fetch(`${getBaseUrl()}/maintenance`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to add maintenance record');
+    await fetchMaintenance();
+  }, [getBaseUrl, fetchMaintenance]);
 
-  const addMaintenance = useCallback(
-    async (data: any) => {
-      const res = await fetch(`${getBaseUrl()}/maintenance`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to add maintenance record');
-      await fetchMaintenance();
-    },
-    [getBaseUrl, fetchMaintenance],
-  );
+  const updateMaintenance = useCallback(async (id: number, data: any) => {
+    const res = await fetch(`${getBaseUrl()}/maintenance/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('Failed to update maintenance record');
+    await fetchMaintenance();
+  }, [getBaseUrl, fetchMaintenance]);
 
-  const updateMaintenance = useCallback(
-    async (id: number, data: any) => {
-      const res = await fetch(`${getBaseUrl()}/maintenance/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error('Failed to update maintenance record');
-      await fetchMaintenance();
-    },
-    [getBaseUrl, fetchMaintenance],
-  );
+  const deleteMaintenance = useCallback(async (id: number) => {
+    const res = await fetch(`${getBaseUrl()}/maintenance/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete maintenance record');
+    await fetchMaintenance();
+  }, [getBaseUrl, fetchMaintenance]);
 
-  const deleteMaintenance = useCallback(
-    async (id: number) => {
-      const res = await fetch(`${getBaseUrl()}/maintenance/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete maintenance record');
-      await fetchMaintenance();
-    },
-    [getBaseUrl, fetchMaintenance],
-  );
+  const completeMaintenance = useCallback(async (id: number) => {
+    await updateMaintenance(id, { completed: true, actualDate: new Date().toISOString() });
+  }, [updateMaintenance]);
 
-  const completeMaintenance = useCallback(
-    async (id: number) => {
-      await updateMaintenance(id, {
-        completed: true,
-        actualDate: new Date().toISOString(),
-      });
-    },
-    [updateMaintenance],
-  );
-
-  const uncompleteMaintenance = useCallback(
-    async (id: number) => {
-      await updateMaintenance(id, {
-        completed: false,
-        actualDate: null,
-      });
-    },
-    [updateMaintenance],
-  );
+  const uncompleteMaintenance = useCallback(async (id: number) => {
+    await updateMaintenance(id, { completed: false, actualDate: null });
+  }, [updateMaintenance]);
 
   return (
     <AppDataContext.Provider

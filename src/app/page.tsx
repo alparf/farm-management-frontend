@@ -22,9 +22,42 @@ const TabLoader = () => (
   </div>
 );
 
+function getSelectedSeason(): number {
+  if (typeof window !== 'undefined') {
+    const stored = window.localStorage.getItem('selected-season-year');
+    if (stored) {
+      const parsed = parseInt(stored, 10);
+      if (!isNaN(parsed)) return parsed;
+    }
+  }
+  return new Date().getFullYear();
+}
+
+function getShipmentPeriod(): { year: number; month?: number } {
+  const now = new Date();
+  let year = now.getFullYear();
+  let month: number | undefined = now.getMonth() + 1;
+
+  if (typeof window !== 'undefined') {
+    const sy = window.localStorage.getItem('shipments-period-year');
+    if (sy) {
+      const p = parseInt(sy, 10);
+      if (!isNaN(p)) year = p;
+    }
+    const sm = window.localStorage.getItem('shipments-period-month');
+    if (sm === 'all') {
+      month = undefined;
+    } else if (sm) {
+      const p = parseInt(sm, 10);
+      if (!isNaN(p)) month = p;
+    }
+  }
+
+  return { year, month };
+}
+
 export default function Home() {
   const [activeTab, setActiveTab] = useState<TabType>('treatments');
-  const [loadedTabs, setLoadedTabs] = useState<Set<TabType>>(new Set(['treatments']));
 
   const {
     shipments,
@@ -42,22 +75,34 @@ export default function Home() {
 
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
-    setLoadedTabs(prev => new Set(prev).add(tab));
-
-    // Ленивая загрузка отгрузок: грузим только при первом открытии вкладки
     if (tab === 'shipments' && shipments.length === 0) {
-      refetchShipments();
+      const { year, month } = getShipmentPeriod();
+      refetchShipments(year, month);
     }
   };
 
   const handleRefresh = () => {
     switch (activeTab) {
-      case 'treatments': refetchTreatments(); break;
-      case 'inventory': refetchInventory(); break;
-      case 'vehicles': refetchVehicles(); refetchMaintenance(); break;
-      case 'equipment': refetchEquipment(); break;
-      case 'shipments': refetchShipments(); break;
-      default: break;
+      case 'treatments':
+        refetchTreatments(getSelectedSeason());
+        break;
+      case 'inventory':
+        refetchInventory();
+        break;
+      case 'vehicles':
+        refetchVehicles();
+        refetchMaintenance();
+        break;
+      case 'equipment':
+        refetchEquipment();
+        break;
+      case 'shipments': {
+        const { year, month } = getShipmentPeriod();
+        refetchShipments(year, month);
+        break;
+      }
+      default:
+        break;
     }
   };
 

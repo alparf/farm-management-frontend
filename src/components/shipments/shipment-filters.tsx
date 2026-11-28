@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { FileText } from 'lucide-react';
+import { ShipmentPeriodSelector } from './shipment-period-selector';
 
 interface ShipmentFiltersProps {
   clients: Client[];
@@ -17,7 +18,13 @@ interface ShipmentFiltersProps {
   onDateFromChange: (date: string) => void;
   dateTo: string;
   onDateToChange: (date: string) => void;
-  onGenerateReport?: () => void; // новый проп
+  onGenerateReport?: () => void;
+
+  year: number;
+  onYearChange: (year: number) => void;
+  month: number | null;
+  onMonthChange: (month: number | null) => void;
+  periodLoading?: boolean;
 }
 
 export function ShipmentFilters({
@@ -31,6 +38,11 @@ export function ShipmentFilters({
   dateTo,
   onDateToChange,
   onGenerateReport,
+  year,
+  onYearChange,
+  month,
+  onMonthChange,
+  periodLoading,
 }: ShipmentFiltersProps) {
   return (
     <Card className="mb-6">
@@ -44,7 +56,15 @@ export function ShipmentFilters({
         )}
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          <ShipmentPeriodSelector
+            year={year}
+            onYearChange={onYearChange}
+            month={month}
+            onMonthChange={onMonthChange}
+            disabled={periodLoading}
+          />
+
           <div>
             <Label htmlFor="search">Поиск (клиент, примечания)</Label>
             <Input
@@ -54,6 +74,7 @@ export function ShipmentFilters({
               onChange={(e) => onSearchChange(e.target.value)}
             />
           </div>
+
           <div>
             <Label htmlFor="client">Клиент</Label>
             <select
@@ -70,6 +91,7 @@ export function ShipmentFilters({
               ))}
             </select>
           </div>
+
           <div>
             <Label htmlFor="dateFrom">Дата от</Label>
             <Input
@@ -79,6 +101,7 @@ export function ShipmentFilters({
               onChange={(e) => onDateFromChange(e.target.value)}
             />
           </div>
+
           <div>
             <Label htmlFor="dateTo">Дата до</Label>
             <Input
