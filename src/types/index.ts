@@ -202,3 +202,35 @@ export interface Shipment {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export interface SummaryPendingTreatment {
+  id: number;
+  culture: CultureType;
+  area: number;
+  dueDate: string | null;
+  isOverdue: boolean;
+  products: string[];
+}
+
+export interface SummaryExpiredEquipment {
+  id: number;
+  name: string;
+  type: string;
+  verificationDate: string;
+  daysOverdue: number;
+}
+
+export interface SummaryPendingMaintenance {
+  id: number;
+  vehicleId: number;
+  vehicleName: string;
+  date: string;
+  description: string;
+  isOverdue: boolean;
+}
+
+export interface SummaryResponse {
+  pendingTreatments: SummaryPendingTreatment[];
+  expiredEquipment: SummaryExpiredEquipment[];
+  pendingMaintenance: SummaryPendingMaintenance[];
+}

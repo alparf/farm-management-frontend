@@ -2,18 +2,20 @@
 
 import { useState, Suspense, lazy } from 'react';
 import { useAppData } from '@/context/AppDataContext';
+import { useSummary } from '@/hooks/useSummary';
 import { TabButton } from '@/components/common';
-import { RefreshCw, Package, Sprout, Car, Gauge, Truck } from 'lucide-react';
+import { RefreshCw, Package, Sprout, Car, Gauge, Truck, LayoutDashboard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LazyTabContent } from '@/components/LazyTabContent';
 
+const SummaryTab = lazy(() => import('@/components/summary/summary-tab'));
 const TreatmentsTab = lazy(() => import('@/components/treatments/treatments-tab'));
 const InventoryTab = lazy(() => import('@/components/inventory/inventory-tab'));
 const VehiclesTab = lazy(() => import('@/components/vehicles/vehicles-tab'));
 const EquipmentTab = lazy(() => import('@/components/equipment/equipment-tab'));
 const ShipmentsTab = lazy(() => import('@/components/shipments/shipments-tab'));
 
-type TabType = 'treatments' | 'inventory' | 'vehicles' | 'equipment' | 'shipments';
+type TabType = 'summary' | 'treatments' | 'inventory' | 'vehicles' | 'equipment' | 'shipments';
 
 const TabLoader = () => (
   <div className="text-center py-12">
@@ -57,7 +59,7 @@ function getShipmentPeriod(): { year: number; month?: number } {
 }
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<TabType>('treatments');
+  const [activeTab, setActiveTab] = useState<TabType>('summary');
 
   const {
     shipments,
@@ -73,6 +75,8 @@ export default function Home() {
     refetchMaintenance,
   } = useAppData();
 
+  const summary = useSummary();
+
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
     if (tab === 'shipments' && shipments.length === 0) {
@@ -83,6 +87,9 @@ export default function Home() {
 
   const handleRefresh = () => {
     switch (activeTab) {
+      case 'summary':
+        summary.refetch();
+        break;
       case 'treatments':
         refetchTreatments(getSelectedSeason());
         break;
@@ -108,6 +115,7 @@ export default function Home() {
 
   const getCount = (tab: TabType) => {
     switch (tab) {
+      case 'summary': return 0;
       case 'treatments': return treatments.length;
       case 'inventory': return inventory.length;
       case 'vehicles': return vehicles.length;
@@ -118,6 +126,11 @@ export default function Home() {
   };
 
   const tabComponents: Record<TabType, { component: React.ReactNode; label: string; icon: React.ReactNode }> = {
+    summary: {
+      component: <SummaryTab data={summary.data} isLoading={summary.isLoading} error={summary.error} refetch={summary.refetch} />,
+      label: 'Сводка',
+      icon: <LayoutDashboard className="h-4 w-4" />,
+    },
     treatments: {
       component: <TreatmentsTab />,
       label: 'Обработки',
@@ -150,8 +163,8 @@ export default function Home() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold">Сельхозучет</h1>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={handleRefresh}>
-            <RefreshCw className="mr-2 h-4 w-4" />
+          <Button variant="outline" onClick={handleRefresh} disabled={summary.isLoading && activeTab === 'summary'}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${summary.isLoading && activeTab === 'summary' ? 'animate-spin' : ''}`} />
             Обновить
           </Button>
         </div>
@@ -159,15 +172,15 @@ export default function Home() {
 
       <div className="flex flex-wrap border-b border-gray-200 mb-6 overflow-x-auto">
         {Object.entries(tabComponents).map(([key, tab]) => (
-          <TabButton
-            key={key}
-            active={activeTab === key}
-            onClick={() => handleTabChange(key as TabType)}
-            icon={tab.icon}
-            label={tab.label}
-            count={getCount(key as TabType)}
-          />
-        ))}
+  <TabButton
+    key={key}
+    active={activeTab === key}
+    onClick={() => handleTabChange(key as TabType)}
+    icon={tab.icon}
+    label={tab.label}
+    count={key === 'summary' ? undefined : getCount(key as TabType)}
+  />
+))}
       </div>
 
       <LazyTabContent isActive={true} fallback={<TabLoader />}>
