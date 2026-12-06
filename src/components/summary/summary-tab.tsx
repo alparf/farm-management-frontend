@@ -122,6 +122,12 @@ export function SummaryTab({ data, isLoading, error, refetch }: SummaryTabProps)
                       до {new Date(e.verificationDate).toLocaleDateString('ru-RU')}
                     </span>
                   </div>
+
+                  {e.notes && (
+                    <div className="mt-2 text-xs text-gray-600 line-clamp-2 break-words" title={e.notes}>
+                      {e.notes}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             ))}
