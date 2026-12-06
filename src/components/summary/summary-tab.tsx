@@ -106,22 +106,26 @@ export function SummaryTab({ data, isLoading, error, refetch }: SummaryTabProps)
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-            {expiredEquipment.map(e => (
+           {expiredEquipment.map(e => (
               <Card key={e.id} className="border-gray-200">
                 <CardContent className="p-3">
-                  <div className="font-medium truncate" title={e.name}>
-                    {e.name}
-                  </div>
-                  <div className="text-xs text-gray-500 mt-0.5">{e.type}</div>
-
-                  <div className="mt-2 flex items-center justify-between text-sm">
-                    <span className="text-orange-700 font-medium">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium truncate" title={e.name}>
+                        {e.name}
+                      </div>
+                      <div className="text-xs text-gray-500 mt-0.5">{e.type}</div>
+                    </div>
+                    <span className="text-orange-700 font-medium text-sm whitespace-nowrap flex-shrink-0">
                       +{e.daysOverdue} дн.
                     </span>
-                    <span className="text-gray-500">
-                      до {new Date(e.verificationDate).toLocaleDateString('ru-RU')}
-                    </span>
                   </div>
+
+                  {e.notes && (
+                    <div className="mt-2 text-xs text-gray-600 line-clamp-2 break-words" title={e.notes}>
+                      {e.notes}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             ))}

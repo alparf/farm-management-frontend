@@ -215,9 +215,10 @@ export interface SummaryPendingTreatment {
 export interface SummaryExpiredEquipment {
   id: number;
   name: string;
-  type: string;
+  type: EquipmentType;
   verificationDate: string;
   daysOverdue: number;
+  notes: string | null;
 }
 
 export interface SummaryPendingMaintenance {
