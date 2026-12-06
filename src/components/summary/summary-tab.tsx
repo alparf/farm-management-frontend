@@ -52,19 +52,21 @@ export function SummaryTab({ data, isLoading, error, refetch }: SummaryTabProps)
                 <CardContent className="p-3">
                     <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                        <span className={`${getIconColor(t.culture)} flex-shrink-0`}>
+                            <span className={`${getIconColor(t.culture)} flex-shrink-0`}>
                             {getCultureIcon(t.culture, 'h-5 w-5')}
-                        </span>
-                        <span className="font-medium capitalize truncate">{t.culture}</span>
+                            </span>
+                            <span className="font-medium capitalize truncate">{t.culture}</span>
                         </div>
-                        {t.isOverdue && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-red-600 bg-red-100 px-1.5 py-0.5 rounded-full flex-shrink-0">
-                            <AlertTriangle className="h-3 w-3" />
-                            просрочено
-                        </span>
-                        )}
-                    </div>
 
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                            {t.isOverdue && (
+                            <span className="inline-flex items-center gap-1 text-[11px] text-red-600 bg-red-100 px-1.5 py-0.5 rounded-full">
+                                просрочено
+                            </span>
+                            )}
+                            <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                        </div>
+                    </div>
                     <div className="mt-2 text-sm text-gray-600">
                         {t.area} га
                     </div>
